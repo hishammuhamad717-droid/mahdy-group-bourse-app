@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة الإدارة والديسك توب — أبلكيشن المهدي جروب للدواجن</title>
+    <link rel="icon" type="image/png" href="/web/icons/icon-192.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        * { font-family: 'Cairo', sans-serif; }
+        @keyframes livePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+        .live-dot { animation: livePulse 1.4s infinite ease-in-out; }
+        .tab-btn.active { background: linear-gradient(to left, #1b3b17, #2d5a27); color: #fff; border-color: #f59e0b; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+    <!-- Floating Customer Added Toast (Top Center) -->
+    <div id="admin-toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[120] w-[92%] max-w-lg">
+        <div class="bg-gradient-to-l from-[#0f172a] via-[#1b3b17] to-[#2d5a27] text-white border-2 border-amber-400 rounded-2xl shadow-2xl p-3.5 flex items-start gap-3">
+            <div class="w-10 h-10 shrink-0 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center text-lg">
+                <i class="fa-solid fa-user-plus"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+                <div id="admin-toast-title" class="text-sm font-black"></div>
+                <div id="admin-toast-body" class="text-xs font-bold text-emerald-100 mt-0.5 leading-relaxed"></div>
+            </div>
+            <button type="button" onclick="document.getElementById('admin-toast').classList.add('hidden')" class="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="sticky top-0 z-40 bg-gradient-to-l from-[#0f172a] via-[#1b3b17] to-[#2d5a27] text-white shadow-lg border-b-2 border-[#8b0000]">
+        <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <img src="/web/icons/icon-192.png" alt="المهدي جروب" class="w-10 h-10 rounded-full border-2 border-amber-400 bg-white">
+                <div>
+                    <h1 class="text-sm md:text-base font-black flex items-center gap-2">
+                        <span>أبلكيشن المهدي جروب — لوحة الديسك توب</span>
+                        <span id="admin-ws-badge" class="inline-flex items-center gap-1 bg-emerald-950/80 border border-emerald-400/50 text-[10px] font-bold px-2 py-0.5 rounded-full text-emerald-300">
+                            <span id="admin-ws-dot" class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+                            <span id="admin-ws-label">متصل مباشر</span>
+                        </span>
+                    </h1>
+                    <p class="text-[11px] text-amber-200 font-bold">التحكم المباشر بالأسعار وإشعارات الهواتف وقاعدة بيانات العملاء والتقارير</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="toggleSound()" id="sound-btn" class="bg-white/10 hover:bg-amber-500 hover:text-slate-950 text-xs font-extrabold px-2.5 py-1.5 rounded-xl transition">
+                    <i class="fa-solid fa-volume-high ml-1"></i> الصوت مفعل
+                </button>
+                <button type="button" onclick="openAdminNotifs()" class="relative bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black px-3 py-1.5 rounded-xl transition">
+                    <i class="fa-solid fa-bell ml-1"></i> الإشعارات
+                    <span id="admin-notif-badge" class="hidden absolute -top-1.5 -left-1.5 bg-red-600 text-white text-[10px] font-black rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center">0</span>
+                </button>
+                <a href="/api/registrations/export" class="bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-black px-3 py-1.5 rounded-xl transition">
+                    <i class="fa-solid fa-file-excel ml-1"></i> تصدير Excel
+                </a>
+                <a href="/" target="_blank" class="bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold px-3 py-1.5 rounded-xl transition">
+                    <i class="fa-solid fa-mobile-screen-button ml-1"></i> فتح واجهة الهاتف
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="max-w-7xl w-full mx-auto px-3 md:px-4 py-4 flex-1 space-y-4">
+        <!-- Quick KPI Row -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+                <div class="text-xs font-bold text-slate-500">إجمالي العملاء النشطين</div>
+                <div id="kpi-active" class="text-2xl font-black text-[#1b3b17] mt-1">0</div>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+                <div class="text-xs font-bold text-slate-500">تسجيلات اليوم</div>
+                <div id="kpi-today" class="text-2xl font-black text-emerald-700 mt-1">0</div>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+                <div class="text-xs font-bold text-slate-500">تحديثات وإعلانات الأسعار</div>
+                <div id="kpi-price-changes" class="text-2xl font-black text-amber-600 mt-1">0</div>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+                <div class="text-xs font-bold text-slate-500">في سلة المحذوفات</div>
+                <div id="kpi-trash" class="text-2xl font-black text-rose-700 mt-1">0</div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <nav class="flex flex-wrap gap-2">
+            <button type="button" data-tab="prices" onclick="switchTab('prices')" class="tab-btn active bg-white border border-slate-300 text-slate-800 px-4 py-2 rounded-xl text-xs md:text-sm font-black shadow-sm transition">
+                <i class="fa-solid fa-coins ml-1"></i> الأسعار المباشرة والإشعارات
+            </button>
+            <button type="button" data-tab="customers" onclick="switchTab('customers')" class="tab-btn bg-white border border-slate-300 text-slate-800 px-4 py-2 rounded-xl text-xs md:text-sm font-black shadow-sm transition">
+                <i class="fa-solid fa-users ml-1"></i> قاعدة العملاء
+            </button>
+            <button type="button" data-tab="trash" onclick="switchTab('trash')" class="tab-btn bg-white border border-slate-300 text-slate-800 px-4 py-2 rounded-xl text-xs md:text-sm font-black shadow-sm transition">
+                <i class="fa-solid fa-trash-can ml-1"></i> سلة المحذوفات
+            </button>
+            <button type="button" data-tab="reports" onclick="switchTab('reports')" class="tab-btn bg-white border border-slate-300 text-slate-800 px-4 py-2 rounded-xl text-xs md:text-sm font-black shadow-sm transition">
+                <i class="fa-solid fa-chart-column ml-1"></i> التقارير والمؤشرات
+            </button>
+            <button type="button" data-tab="settings" onclick="switchTab('settings')" class="tab-btn bg-white border border-slate-300 text-slate-800 px-4 py-2 rounded-xl text-xs md:text-sm font-black shadow-sm transition">
+                <i class="fa-solid fa-sliders ml-1"></i> الصلاحيات والإعدادات والسيرفر
+            </button>
+        </nav>
+
+        <!-- TAB 1: Live Prices -->
+        <section id="tab-prices" class="space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div>
+                        <h2 class="text-base font-black text-[#1b3b17]">إدارة الأسعار اليومية المباشرة</h2>
+                        <p class="text-xs font-bold text-slate-500">أي إعلان أو تعديل هنا يصل فوراً لجميع الهواتف والمتصفحات المتصلة مع إشعار صوتي ومميز</p>
+                    </div>
+                    <button type="button" onclick="addPriceRow()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-black px-3 py-1.5 rounded-xl">
+                        <i class="fa-solid fa-plus ml-1"></i> إضافة بند سعر جديد
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                        <label class="text-xs font-extrabold text-slate-700 block mb-1">تاريخ النشرة</label>
+                        <input id="p-bulletin-date" type="text" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-[#2d5a27]">
+                    </div>
+                    <div>
+                        <label class="text-xs font-extrabold text-slate-700 block mb-1">النص الاسترشادي أسفل الأسعار</label>
+                        <input id="p-disclaimer" type="text" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-[#2d5a27]">
+                    </div>
+                    <div>
+                        <label class="text-xs font-extrabold text-slate-700 block mb-1">ملاحظة مرفقة بالإشعار (اختياري)</label>
+                        <input id="p-note" type="text" placeholder="مثال: تحرك في سعر التنفيذ الآن" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-amber-500">
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-xs">
+                        <thead class="bg-[#1b3b17] text-white">
+                            <tr>
+                                <th class="py-2.5 px-3 text-right">المجموعة / القسم</th>
+                                <th class="py-2.5 px-3 text-right">اسم البند</th>
+                                <th class="py-2.5 px-3 text-right">السعر الحالي</th>
+                                <th class="py-2.5 px-3 text-right">الوحدة</th>
+                                <th class="py-2.5 px-3 text-center">حذف</th>
+                            </tr>
+                        </thead>
+                        <tbody id="price-editor-rows" class="divide-y divide-slate-200"></tbody>
+                    </table>
+                </div>
+
+                <!-- Two Distinct Action Buttons -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                    <button type="button" onclick="sendPrices('announce')" class="bg-gradient-to-l from-[#1b3b17] to-[#2d5a27] hover:opacity-95 text-white font-black text-sm py-3 rounded-xl shadow-md transition">
+                        <i class="fa-solid fa-bullhorn ml-1.5 text-amber-300"></i>
+                        📢 إعلان سعر اليوم (إرسال إشعار إعلان رسمي)
+                    </button>
+                    <button type="button" onclick="sendPrices('update')" class="bg-gradient-to-l from-[#8b0000] to-[#b45309] hover:opacity-95 text-white font-black text-sm py-3 rounded-xl shadow-md transition">
+                        <i class="fa-solid fa-pen-to-square ml-1.5 text-amber-200"></i>
+                        ✏️ حفظ وتعديل سعر اليوم (إرسال إشعار بالفروقات)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Price Change History -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-black text-[#1b3b17]">سجل إعلانات وتعديلات الأسعار</h3>
+                    <button type="button" onclick="loadPriceHistory()" class="text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 px-3 py-1 rounded-lg">
+                        <i class="fa-solid fa-rotate ml-1"></i> تحديث
+                    </button>
+                </div>
+                <div id="price-history-list" class="space-y-2 max-h-96 overflow-y-auto"></div>
+            </div>
+        </section>
+
+        <!-- TAB 2: Customers -->
+        <section id="tab-customers" class="hidden space-y-3">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-base font-black text-[#1b3b17]">قاعدة بيانات العملاء المسجلين</h2>
+                    <button type="button" onclick="loadCustomers()" class="bg-slate-800 text-white text-xs font-black px-3 py-1.5 rounded-xl">
+                        <i class="fa-solid fa-rotate ml-1"></i> تحديث
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-2">
+                    <input id="cust-search" type="text" oninput="loadCustomers()" placeholder="🔍 بحث بالاسم / المنشأة / الهاتف / العنوان..." class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                    <select id="cust-filter-gov" onchange="loadCustomers()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold outline-none"><option value="">كل المحافظات</option></select>
+                    <select id="cust-filter-source" onchange="loadCustomers()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                        <option value="">كل المصادر</option>
+                        <option value="android">تطبيق أندرويد</option>
+                        <option value="mobile">هاتف</option>
+                        <option value="web">ويب</option>
+                        <option value="desktop">ديسك توب</option>
+                    </select>
+                    <input id="cust-filter-cat" type="text" oninput="loadCustomers()" placeholder="فلتر حسب التصنيف..." class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                </div>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-xs">
+                        <thead class="bg-[#0f172a] text-white">
+                            <tr>
+                                <th class="py-2.5 px-2 text-center">#</th>
+                                <th class="py-2.5 px-2 text-right">المصدر</th>
+                                <th class="py-2.5 px-2 text-right">العميل</th>
+                                <th class="py-2.5 px-2 text-right">المنشأة</th>
+                                <th class="py-2.5 px-2 text-right">واتساب</th>
+                                <th class="py-2.5 px-2 text-right">التصنيف</th>
+                                <th class="py-2.5 px-2 text-right">المحافظة / المركز / القرية</th>
+                                <th class="py-2.5 px-2 text-right">تاريخ الإضافة</th>
+                                <th class="py-2.5 px-2 text-center">إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="customers-tbody" class="divide-y divide-slate-200"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: Trash -->
+        <section id="tab-trash" class="hidden space-y-3">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-base font-black text-rose-700"><i class="fa-solid fa-trash-can ml-1"></i> سلة المحذوفات</h2>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="loadTrash()" class="bg-slate-200 text-slate-800 text-xs font-black px-3 py-1.5 rounded-xl">تحديث</button>
+                        <button type="button" onclick="emptyTrash()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-black px-3 py-1.5 rounded-xl">إفراغ السلة نهائياً</button>
+                    </div>
+                </div>
+                <div id="trash-list-admin" class="space-y-2"></div>
+            </div>
+        </section>
+
+        <!-- TAB 4: Reports -->
+        <section id="tab-reports" class="hidden space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2.5">
+                    <h3 class="text-sm font-black text-[#1b3b17]">التسجيلات حسب المصدر (أندرويد / هاتف / ويب)</h3>
+                    <div id="rep-source" class="space-y-2"></div>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2.5">
+                    <h3 class="text-sm font-black text-[#1b3b17]">التسجيلات حسب المحافظات</h3>
+                    <div id="rep-gov" class="space-y-2 max-h-80 overflow-y-auto"></div>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2.5">
+                    <h3 class="text-sm font-black text-[#1b3b17]">التسجيلات حسب التصنيفات</h3>
+                    <div id="rep-category" class="space-y-2 max-h-80 overflow-y-auto"></div>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2.5">
+                    <h3 class="text-sm font-black text-[#1b3b17]">أعلى المراكز تسجيلاً</h3>
+                    <div id="rep-center" class="space-y-2 max-h-80 overflow-y-auto"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 5: Settings & Permissions -->
+        <section id="tab-settings" class="hidden space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
+                <h2 class="text-base font-black text-[#1b3b17]">صلاحيات العملاء وإعدادات التطبيق</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <label class="flex items-start gap-3 p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 cursor-pointer hover:border-[#2d5a27]">
+                        <input id="set-one-time" type="checkbox" class="mt-1 w-5 h-5 accent-[#2d5a27]">
+                        <div>
+                            <div class="text-sm font-black text-[#1b3b17]">السماح بتسجيل العميل مرة واحدة فقط</div>
+                            <div class="text-xs font-bold text-slate-600 mt-0.5">عند تفعيله يُمنع نفس الجهاز أو نفس رقم الواتساب من إضافة سجل مكرر.</div>
+                        </div>
+                    </label>
+                    <label class="flex items-start gap-3 p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 cursor-pointer hover:border-[#2d5a27]">
+                        <input id="set-allow-edit" type="checkbox" class="mt-1 w-5 h-5 accent-[#2d5a27]">
+                        <div>
+                            <div class="text-sm font-black text-[#1b3b17]">السماح للعميل بتعديل بياناته بعد التسجيل</div>
+                            <div class="text-xs font-bold text-slate-600 mt-0.5">عند تفعيله يظهر للعميل زر «تعديل بياناتي» ويصلك إشعار عند أي تعديل.</div>
+                        </div>
+                    </label>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-xs font-extrabold block mb-1">اسم التطبيق / البورصة</label>
+                        <input id="set-app-title" type="text" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="text-xs font-extrabold block mb-1">عنوان نموذج التسجيل</label>
+                        <input id="set-form-heading" type="text" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="text-xs font-extrabold block mb-1">الرابط الخارجي للسيرفر (يُحدث تلقائياً عند التشغيل)</label>
+                        <div class="flex gap-1.5">
+                            <input id="set-external-url" type="text" dir="ltr" placeholder="https://...trycloudflare.com" class="flex-1 bg-sky-50 border border-sky-300 rounded-xl px-3 py-2 text-xs font-black text-sky-900 text-left">
+                            <button type="button" onclick="copyText('set-external-url')" class="bg-sky-700 text-white text-xs font-black px-3 rounded-xl">نسخ</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-xs font-extrabold block mb-1">رابط الشبكة الداخلية (للهواتف على نفس الواي فاي)</label>
+                        <div class="flex gap-1.5">
+                            <input id="lan-url-display" type="text" readonly dir="ltr" class="flex-1 bg-emerald-50 border border-emerald-300 rounded-xl px-3 py-2 text-xs font-black text-emerald-900 text-left">
+                            <button type="button" onclick="copyText('lan-url-display')" class="bg-[#2d5a27] text-white text-xs font-black px-3 rounded-xl">نسخ</button>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="button" onclick="saveSettings()" class="bg-gradient-to-l from-[#1b3b17] to-[#2d5a27] text-white font-black text-sm px-6 py-2.5 rounded-xl shadow">
+                    <i class="fa-solid fa-floppy-disk ml-1"></i> حفظ وتطبيق الإعدادات فوراً على جميع الأجهزة
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <!-- Admin Notifications Drawer Modal -->
+    <div id="admin-notifs-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-3">
+        <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 max-h-[82vh] flex flex-col">
+            <div class="px-4 py-3 flex items-center justify-between border-b border-slate-100">
+                <h3 class="text-sm font-black text-[#1b3b17]">إشعارات تسجيل وتعديل العملاء</h3>
+                <button type="button" onclick="document.getElementById('admin-notifs-modal').classList.add('hidden'); document.getElementById('admin-notifs-modal').classList.remove('flex')" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="admin-notifs-list" class="p-4 space-y-2 overflow-y-auto flex-1 text-xs"></div>
+        </div>
+    </div>
+
+    <!-- Customer Details Modal -->
+    <div id="cust-details-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-3">
+        <div class="bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-slate-200 max-h-[85vh] flex flex-col">
+            <div class="px-4 py-3 flex items-center justify-between border-b border-slate-100">
+                <h3 class="text-sm font-black text-[#1b3b17]">تفاصيل العميل الكاملة</h3>
+                <button type="button" onclick="document.getElementById('cust-details-modal').classList.add('hidden'); document.getElementById('cust-details-modal').classList.remove('flex')" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="cust-details-body" class="p-4 space-y-2 overflow-y-auto flex-1 text-xs"></div>
+        </div>
+    </div>
+
+    <!-- Admin Edit Customer Modal -->
+    <div id="cust-edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-3">
+        <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col">
+            <div class="px-4 py-3 flex items-center justify-between border-b border-slate-100">
+                <h3 class="text-sm font-black text-[#1b3b17]"><i class="fa-solid fa-pen-to-square ml-1"></i> تعديل بيانات العميل</h3>
+                <button type="button" onclick="closeEditCustomerModal()" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="cust-edit-form" onsubmit="saveAdminCustomerEdit(event)" class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+                <input type="hidden" id="edit-cust-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="font-extrabold block mb-1">اللقب المستحب</label>
+                        <select id="edit-cust-title" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 font-bold">
+                            <option value="الدكتور">الدكتور</option>
+                            <option value="المهندس">المهندس</option>
+                            <option value="الأستاذ">الأستاذ</option>
+                            <option value="الحاج">الحاج</option>
+                            <option value="الشيخ">الشيخ</option>
+                            <option value="المعلم">المعلم</option>
+                            <option value="الدكتورة">الدكتورة</option>
+                            <option value="المهندسة">المهندسة</option>
+                            <option value="الأستاذة">الأستاذة</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="font-extrabold block mb-1">الاسم بالكامل</label>
+                        <input id="edit-cust-fullname" type="text" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 font-bold">
+                    </div>
+                    <div>
+                        <label class="font-extrabold block mb-1">واتساب</label>
+                        <input id="edit-cust-whatsapp" type="text" required dir="ltr" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 font-bold text-right">
+                    </div>
+                    <div>
+                        <label class="font-extrabold block mb-1">هاتف آخر</label>
+                        <input id="edit-cust-phone2" type="text" dir="ltr" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 font-bold text-right">
+                    </div>
+                    <div>
+                        <label class="font-extrabold block mb-1">اسم المنشأة</label>
+                        <input id="edit-cust-facility" type="text" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 font-bold">
+                    </div>
+                    <div>
+                        <label class="font-extrabold block mb-1">الفئة الوظيفية</label>
+                        <input id="edit-cust-job" type="text" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 font-bold">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="font-extrabold block mb-1">التصنيف</label>
+                        <input id="edit-cust-category" type="text" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 font-bold">
+                    </div>
+                    <div>
+                        <label class="font-extrabold block mb-1">المحافظة</label>
+                        <input id="edit-cust-gov" type="text" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 font-bold">
+                    </div>
+                    <div>
+                        <label class="font-extrabold block mb-1">المركز / المدينة</label>
+                        <input id="edit-cust-center" type="text" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 font-bold">
+                    </div>
+                    <div>
+                        <label class="font-extrabold block mb-1">القرية / المنطقة</label>
+                        <input id="edit-cust-village" type="text" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 font-bold">
+                    </div>
+                    <div>
+                        <label class="font-extrabold block mb-1">العنوان بالكامل</label>
+                        <input id="edit-cust-address" type="text" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 font-bold">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="font-extrabold block mb-1">ملاحظات</label>
+                        <textarea id="edit-cust-notes" rows="2" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 font-bold resize-none"></textarea>
+                    </div>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeEditCustomerModal()" class="bg-slate-200 text-slate-800 px-4 py-2 rounded-xl font-black">إلغاء</button>
+                    <button type="submit" class="bg-gradient-to-l from-[#1b3b17] to-[#2d5a27] text-white px-5 py-2 rounded-xl font-black shadow">حفظ التعديلات</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/web/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: mahdy-group-bourse-app
+    env: docker
+    plan: free
+    envVars:
+      - key: MAHDY_BOURSE_PORT
+        value: 8810
+      - key: MAHDY_BOURSE_HOST
+        value: 0.0.0.0

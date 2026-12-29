@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>بورصة المهدي جروب للدواجن — الأسعار اليومية</title>
+    <meta name="apple-mobile-web-app-title" content="المهدي جروب">
+    <meta name="application-name" content="المهدي جروب">
+    <meta name="theme-color" content="#1b3b17">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" type="image/png" href="/web/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="/web/icons/icon-192.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { cairo: ['Cairo', 'sans-serif'] },
+                    colors: {
+                        mahdi: { olive: '#2d5a27', oliveDark: '#1b3b17', crimson: '#8b0000', gold: '#f59e0b', navy: '#0f172a' }
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        * { font-family: 'Cairo', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { overscroll-behavior-y: contain; }
+        @keyframes livePulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.25); } }
+        .live-dot { animation: livePulse 1.4s infinite ease-in-out; }
+        @keyframes slideDown { from { opacity: 0; transform: translate(-50%, -24px); } to { opacity: 1; transform: translate(-50%, 0); } }
+        .notif-pop { animation: slideDown 0.3s ease-out; }
+    </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300">
+    <!-- Floating Live Price Notification Banner (Top Center) -->
+    <div id="price-alert-banner" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-[100] w-[94%] max-w-lg notif-pop">
+        <div id="price-alert-inner" class="rounded-2xl shadow-2xl border-2 p-3.5 text-white flex items-start gap-3">
+            <div id="price-alert-icon" class="w-10 h-10 shrink-0 rounded-xl bg-white/20 flex items-center justify-center text-lg">
+                <i class="fa-solid fa-bullhorn"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+                <div id="price-alert-title" class="text-sm font-black leading-tight"></div>
+                <div id="price-alert-body" class="text-[11px] font-bold text-white/95 mt-1 leading-relaxed"></div>
+                <div id="price-alert-time" class="text-[10px] text-white/80 mt-1"></div>
+            </div>
+            <button type="button" onclick="hidePriceAlert()" class="w-7 h-7 shrink-0 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-xs">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+    </div>
+
+    <div id="app" class="max-w-md md:max-w-2xl lg:max-w-4xl mx-auto min-h-screen bg-slate-50 dark:bg-slate-900 shadow-2xl relative pb-12 flex flex-col">
+        <!-- Header -->
+        <header class="sticky top-0 z-40 bg-gradient-to-l from-[#0f172a] via-[#1b3b17] to-[#2d5a27] text-white shadow-lg border-b-2 border-[#8b0000]">
+            <div class="px-3 md:px-5 pt-2.5 pb-2 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-11 h-11 shrink-0 rounded-full bg-white p-0.5 shadow-lg border-2 border-amber-400 flex items-center justify-center overflow-hidden">
+                        <div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#2d5a27] via-[#1b3b17] to-[#8b0000] text-white text-center leading-none rounded-full">
+                            <span class="text-[8px] font-black">المهدي</span>
+                            <span class="text-[6px] font-bold text-amber-300">جروب</span>
+                        </div>
+                    </div>
+                    <div class="truncate">
+                        <h1 class="text-sm md:text-base font-black leading-tight flex items-center gap-1.5">
+                            <span id="header-app-title" class="truncate">بورصة المهدي جروب للدواجن</span>
+                            <span id="ws-badge" class="shrink-0 inline-flex items-center gap-1 bg-red-900/70 border border-red-400/50 text-[9px] font-bold px-1.5 py-0.5 rounded-full text-amber-200">
+                                <span id="ws-dot" class="w-1.5 h-1.5 rounded-full bg-red-400 live-dot"></span>
+                                <span id="ws-label">مباشر</span>
+                            </span>
+                        </h1>
+                        <p class="text-[10px] md:text-xs text-emerald-100 flex items-center gap-1 mt-0.5 font-bold">
+                            <i class="fa-regular fa-calendar-check text-[10px] text-amber-400"></i>
+                            <span id="header-bulletin-date">جاري التحميل...</span>
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" id="notif-perm-btn" onclick="enableBrowserNotifications()" title="تفعيل إشعارات الأسعار" class="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-white/10 hover:bg-amber-500/80 flex items-center justify-center text-white transition">
+                        <i class="fa-solid fa-bell text-xs"></i>
+                    </button>
+                    <button type="button" onclick="openNotifHistory()" title="سجل إشعارات الأسعار" class="relative w-8 h-8 md:w-9 md:h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition">
+                        <i class="fa-solid fa-clock-rotate-left text-xs"></i>
+                        <span id="notif-count-badge" class="hidden absolute -top-1 -left-1 bg-amber-400 text-slate-900 text-[9px] font-black rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center">0</span>
+                    </button>
+                    <button type="button" onclick="toggleTheme()" class="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition" title="الوضع الليلي/النهاري">
+                        <i id="theme-icon" class="fa-solid fa-moon text-xs"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 px-3 md:px-5 pt-3 space-y-3">
+            <!-- Install PWA Banner (shown when installable) -->
+            <div id="install-pwa-bar" class="hidden bg-gradient-to-l from-amber-500 to-amber-600 text-slate-950 rounded-2xl px-3.5 py-2.5 shadow-md flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <i class="fa-solid fa-mobile-screen-button text-lg shrink-0"></i>
+                    <div class="text-xs font-black truncate">ثبّت تطبيق المهدي جروب على هاتفك لتصلك الإشعارات فوراً</div>
+                </div>
+                <button type="button" onclick="triggerInstallPWA()" class="shrink-0 bg-slate-950 text-amber-300 hover:bg-slate-800 text-[11px] font-black px-3 py-1.5 rounded-xl">تثبيت الآن</button>
+            </div>
+
+            <!-- Live Prices Card -->
+            <section class="bg-white dark:bg-slate-800 rounded-2xl p-3 md:p-4 border border-slate-200 dark:border-slate-700 shadow-sm space-y-2.5">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 border-b border-slate-100 dark:border-slate-700 pb-2 text-center sm:text-right">
+                    <div>
+                        <h2 id="home-app-title" class="text-base md:text-lg font-black text-[#1b3b17] dark:text-emerald-400">بورصة المهدي جروب للدواجن</h2>
+                        <p id="home-bulletin-full" class="text-[10px] md:text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5"></p>
+                    </div>
+                    <div id="last-price-status-badge" class="hidden self-center sm:self-auto text-[10px] md:text-xs font-black px-2.5 py-1 rounded-full"></div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center" id="home-quick-highlights"></div>
+
+                <div class="text-center pt-1">
+                    <span id="home-disclaimer-text" class="inline-block bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700 text-amber-800 dark:text-amber-300 text-[11px] md:text-xs font-black px-3.5 py-1 rounded-full">
+                        سعر المهدي جروب للدواجن سعر استرشادي
+                    </span>
+                </div>
+            </section>
+
+            <!-- My Existing Registration Card (when already registered) -->
+            <section id="my-reg-card" class="hidden bg-emerald-50 dark:bg-emerald-950/30 border-2 border-emerald-400 dark:border-emerald-700 rounded-2xl p-3.5 space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <div class="text-xs md:text-sm font-black text-[#1b3b17] dark:text-emerald-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-circle-check text-emerald-600"></i> أنت مسجل بالفعل في قاعدة المهدي جروب
+                        </div>
+                        <div id="my-reg-summary" class="text-[11px] md:text-xs font-bold text-slate-700 dark:text-slate-300 mt-1"></div>
+                    </div>
+                    <button type="button" id="my-reg-edit-btn" onclick="startEditMyRegistration()" class="shrink-0 bg-[#2d5a27] hover:bg-[#1b3b17] text-white text-[11px] font-black px-3 py-1.5 rounded-xl shadow">
+                        <i class="fa-solid fa-pen-to-square ml-1"></i> تعديل بياناتي
+                    </button>
+                </div>
+                <div id="my-reg-lock-note" class="hidden text-[10px] font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 rounded-xl px-2.5 py-1.5"></div>
+            </section>
+
+            <!-- Registration Form -->
+            <section id="registration-section" class="bg-white dark:bg-slate-800 rounded-2xl p-4 md:p-5 border border-slate-200 dark:border-slate-700 shadow-sm space-y-3">
+                <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-700">
+                    <h3 id="form-heading-text" class="text-sm md:text-base font-black text-[#1b3b17] dark:text-emerald-400">
+                        سجل بياناتك ليصلك كل ما هو جديد في صناعة الدواجن
+                    </h3>
+                    <button type="button" id="cancel-edit-btn" onclick="cancelEditMode()" class="hidden shrink-0 text-[10px] font-black bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 px-2.5 py-1 rounded-lg">إلغاء التعديل</button>
+                </div>
+
+                <form id="registration-form" onsubmit="submitRegistration(event)" class="space-y-3">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 block mb-1">اللقب المستحب <span class="text-rose-500">*</span></label>
+                            <div class="flex items-center gap-1.5">
+                                <select id="reg-title" required onchange="onTitleChange()" class="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-[#2d5a27]">
+                                    <option value="">اختر اللقب...</option>
+                                    <option value="الدكتور">الدكتور</option>
+                                    <option value="المهندس">المهندس</option>
+                                    <option value="الأستاذ">الأستاذ</option>
+                                    <option value="الحاج">الحاج</option>
+                                    <option value="الشيخ">الشيخ</option>
+                                    <option value="المعلم">المعلم</option>
+                                    <option value="الدكتورة">الدكتورة</option>
+                                    <option value="المهندسة">المهندسة</option>
+                                    <option value="الأستاذة">الأستاذة</option>
+                                </select>
+                                <button type="button" id="clear-title-btn" onclick="clearTitleSelection()" title="مسح اللقب" class="hidden shrink-0 w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 block mb-1">الاسم بالكامل <span class="text-rose-500">*</span></label>
+                            <input id="reg-fullname" type="text" required placeholder="اكتب اسمك ثلاثي أو رباعي" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-[#2d5a27]">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 block mb-1">رقم التليفون (واتساب) <span class="text-rose-500">*</span></label>
+                            <input id="reg-whatsapp" type="tel" required dir="ltr" placeholder="01xxxxxxxxx" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-right outline-none focus:ring-2 focus:ring-[#2d5a27]">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 block mb-1">رقم تليفون آخر <span class="text-[10px] font-bold text-slate-400">(اختياري)</span></label>
+                            <input id="reg-phone2" type="tel" dir="ltr" placeholder="01xxxxxxxxx" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-right outline-none focus:ring-2 focus:ring-[#2d5a27]">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 block mb-1">اسم المنشأة / الشركة / المكتب / المزرعة <span class="text-rose-500">*</span></label>
+                            <input id="reg-facility" type="text" required placeholder="مثال: مزرعة النور للدواجن" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-[#2d5a27]">
+                        </div>
+
+                        <!-- Job Title -->
+                        <div>
+                            <label class="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 block mb-1">الفئة الوظيفية <span class="text-[10px] font-bold text-slate-400">(اختياري)</span></label>
+                            <div class="flex items-center gap-1.5">
+                                <select id="reg-job-title" onchange="onJobTitleChange()" class="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-[#2d5a27]"></select>
+                                <button type="button" id="clear-job-btn" onclick="clearJobTitle()" class="hidden shrink-0 w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Categories Dropdown -->
+                    <div>
+                        <label class="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 block mb-1">التصنيف (يمكن اختيار أكثر من تصنيف) <span class="text-rose-500">*</span></label>
+                        <div class="relative flex items-center gap-1.5">
+                            <button type="button" onclick="toggleCategoryDropdown()" class="flex-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-right flex items-center justify-between outline-none focus:ring-2 focus:ring-[#2d5a27]">
+                                <span id="custom-category-label" class="text-slate-400 truncate">اختر التصنيف...</span>
+                                <i id="custom-category-arrow" class="fa-solid fa-chevron-down text-[10px] text-slate-500 transition-transform shrink-0"></i>
+                            </button>
+                            <button type="button" id="clear-category-btn" onclick="clearCategorySelection()" title="مسح التصنيفات" class="hidden shrink-0 w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                            <div id="custom-category-menu" class="hidden absolute top-full z-40 left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl max-h-64 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Category Sub-Boxes -->
+                    <div id="dynamic-category-boxes" class="space-y-2.5">
+                        <!-- شركة إنتاج الدواجن -->
+                        <div id="company-strains-box" class="hidden bg-emerald-50/70 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-xl p-3 space-y-2.5">
+                            <label class="text-[11px] font-extrabold text-[#1b3b17] dark:text-emerald-300 block">مجال شركة الدواجن</label>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs font-bold">
+                                <label class="flex items-center gap-1.5 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" name="reg-company-fields" value="شركة إنتاج كتكوت تسمين" onchange="onCompanyFieldChange()" class="accent-[#2d5a27]"><span>شركة إنتاج كتكوت تسمين</span></label>
+                                <label class="flex items-center gap-1.5 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" name="reg-company-fields" value="شركة إنتاج كتكوت بلدي" onchange="onCompanyFieldChange()" class="accent-[#2d5a27]"><span>شركة إنتاج كتكوت بلدي</span></label>
+                                <label class="flex items-center gap-1.5 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" name="reg-company-fields" value="شركة إنتاج كتكوت ساسو" onchange="onCompanyFieldChange()" class="accent-[#2d5a27]"><span>شركة إنتاج كتكوت ساسو</span></label>
+                                <label class="flex items-center gap-1.5 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" name="reg-company-fields" value="شركة إنتاج كتكوت رزي" onchange="onCompanyFieldChange()" class="accent-[#2d5a27]"><span>شركة إنتاج كتكوت رزي</span></label>
+                                <label class="flex items-center gap-1.5 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" name="reg-company-fields" value="شركة إنتاج بط مسكوفي" onchange="onCompanyFieldChange()" class="accent-[#2d5a27]"><span>شركة إنتاج بط مسكوفي</span></label>
+                                <label class="flex items-center gap-1.5 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" name="reg-company-fields" value="شركة إنتاج بط مولار" onchange="onCompanyFieldChange()" class="accent-[#2d5a27]"><span>شركة إنتاج بط مولار</span></label>
+                                <label class="flex items-center gap-1.5 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" name="reg-company-fields" value="شركة إنتاج رومي" onchange="onCompanyFieldChange()" class="accent-[#2d5a27]"><span>شركة إنتاج رومي</span></label>
+                                <label class="flex items-center gap-1.5 bg-white dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" name="reg-company-fields" value="شركة إنتاج بيض مائدة" onchange="onCompanyFieldChange()" class="accent-[#2d5a27]"><span>شركة إنتاج بيض مائدة</span></label>
+                            </div>
+                            <div id="company-broiler-strains-box" class="hidden bg-white dark:bg-slate-900/70 border border-emerald-200 dark:border-emerald-700 rounded-xl p-2 space-y-1.5">
+                                <span class="text-[10px] font-extrabold text-[#1b3b17] dark:text-emerald-300 block">سلالات كتكوت التسمين</span>
+                                <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+                                    <label class="flex items-center gap-1 bg-emerald-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-company-strains" value="كب" class="accent-[#2d5a27]"><span>كب</span></label>
+                                    <label class="flex items-center gap-1 bg-emerald-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-company-strains" value="روس" class="accent-[#2d5a27]"><span>روس</span></label>
+                                    <label class="flex items-center gap-1 bg-emerald-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-company-strains" value="إيفيان" class="accent-[#2d5a27]"><span>إيفيان</span></label>
+                                    <label class="flex items-center gap-1 bg-emerald-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-company-strains" value="أربو" class="accent-[#2d5a27]"><span>أربو</span></label>
+                                    <label class="flex items-center gap-1 bg-emerald-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-company-strains" value="هابرد" class="accent-[#2d5a27]"><span>هابرد</span></label>
+                                    <label class="flex items-center gap-1 bg-emerald-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-company-strains" value="آي أر" class="accent-[#2d5a27]"><span>آي أر</span></label>
+                                </div>
+                            </div>
+                            <div id="company-baladi-box" class="hidden bg-white dark:bg-slate-900/70 border border-amber-200 dark:border-amber-700 rounded-xl p-2 space-y-1.5">
+                                <span class="text-[10px] font-extrabold text-amber-900 dark:text-amber-300 block">أنواع الكتاكيت البلدي</span>
+                                <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px] font-bold">
+                                    <label class="flex items-center gap-1 bg-amber-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-company-substrains" value="كتكوت بلدي" class="accent-amber-600"><span>كتكوت بلدي</span></label>
+                                    <label class="flex items-center gap-1 bg-amber-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-company-substrains" value="كتكوت بلدي مشعر" class="accent-amber-600"><span>كتكوت بلدي مشعر</span></label>
+                                    <label class="flex items-center gap-1 bg-amber-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-company-substrains" value="كتكوت بلدي هجين" class="accent-amber-600"><span>كتكوت بلدي هجين</span></label>
+                                </div>
+                            </div>
+                            <div id="company-sasso-box" class="hidden bg-white dark:bg-slate-900/70 border border-orange-200 dark:border-orange-700 rounded-xl p-2 space-y-1.5">
+                                <span class="text-[10px] font-extrabold text-orange-900 dark:text-orange-300 block">أنواع كتاكيت الساسو</span>
+                                <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
+                                    <label class="flex items-center gap-1 bg-orange-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-company-substrains" value="كتكوت ساسو جيل أول" class="accent-orange-600"><span>ساسو جيل أول</span></label>
+                                    <label class="flex items-center gap-1 bg-orange-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-company-substrains" value="كتكوت ساسو جيل ثاني" class="accent-orange-600"><span>ساسو جيل ثاني</span></label>
+                                    <label class="flex items-center gap-1 bg-orange-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-company-substrains" value="كتكوت ساسو جيل أول ألوان" class="accent-orange-600"><span>ساسو جيل أول ألوان</span></label>
+                                    <label class="flex items-center gap-1 bg-orange-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-company-substrains" value="كتكوت ساسو جيل ثاني ألوان" class="accent-orange-600"><span>ساسو جيل ثاني ألوان</span></label>
+                                    <label class="flex items-center gap-1 bg-orange-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-company-substrains" value="كتكوت ساسو جيل أول أحمر" class="accent-orange-600"><span>ساسو جيل أول أحمر</span></label>
+                                    <label class="flex items-center gap-1 bg-orange-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-company-substrains" value="كتكوت ساسو جيل ثاني أحمر" class="accent-orange-600"><span>ساسو جيل ثاني أحمر</span></label>
+                                </div>
+                            </div>
+                            <div id="company-muscovy-direct-box" class="hidden bg-white dark:bg-slate-900/70 border border-sky-200 dark:border-sky-700 rounded-xl p-2 space-y-1.5">
+                                <span class="text-[10px] font-extrabold text-sky-900 dark:text-sky-300 block">أنواع البط المسكوفي</span>
+                                <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
+                                    <label class="flex items-center gap-1 bg-sky-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-muscovy-sub" value="بط مسكوفي شركات" class="accent-sky-600"><span>بط مسكوفي شركات</span></label>
+                                    <label class="flex items-center gap-1 bg-sky-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-muscovy-sub" value="بط مسكوفي محلي" class="accent-sky-600"><span>بط مسكوفي محلي</span></label>
+                                </div>
+                            </div>
+                            <div id="company-muller-direct-box" class="hidden bg-white dark:bg-slate-900/70 border border-indigo-200 dark:border-indigo-700 rounded-xl p-2 space-y-1.5">
+                                <span class="text-[10px] font-extrabold text-indigo-900 dark:text-indigo-300 block">أنواع البط المولار</span>
+                                <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
+                                    <label class="flex items-center gap-1 bg-indigo-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-muller-sub" value="بط مولار شركة" class="accent-indigo-600"><span>بط مولار شركة</span></label>
+                                    <label class="flex items-center gap-1 bg-indigo-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-muller-sub" value="بط مولار محلي" class="accent-indigo-600"><span>بط مولار محلي</span></label>
+                                    <label class="flex items-center gap-1 bg-indigo-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-muller-sub" value="بط مولار بعين حمراء" class="accent-indigo-600"><span>بعين حمراء</span></label>
+                                    <label class="flex items-center gap-1 bg-indigo-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-muller-sub" value="بط مولار بدجة" class="accent-indigo-600"><span>مولار بدجة</span></label>
+                                </div>
+                            </div>
+                            <div id="company-turkey-direct-box" class="hidden bg-white dark:bg-slate-900/70 border border-amber-200 dark:border-amber-700 rounded-xl p-2 space-y-1.5">
+                                <span class="text-[10px] font-extrabold text-amber-900 dark:text-amber-300 block">أنواع الرومي</span>
+                                <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
+                                    <label class="flex items-center gap-1 bg-amber-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-turkey-sub" value="رومي أبيض" class="accent-amber-600"><span>رومي أبيض</span></label>
+                                    <label class="flex items-center gap-1 bg-amber-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-turkey-sub" value="رومي أسمر" class="accent-amber-600"><span>رومي أسمر</span></label>
+                                    <label class="flex items-center gap-1 bg-amber-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-turkey-sub" value="رومي أبيض مستورد" class="accent-amber-600"><span>رومي أبيض مستورد</span></label>
+                                    <label class="flex items-center gap-1 bg-amber-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-turkey-sub" value="رومي أبيض محلي" class="accent-amber-600"><span>رومي أبيض محلي</span></label>
+                                </div>
+                            </div>
+                            <div id="company-eggs-direct-box" class="hidden bg-white dark:bg-slate-900/70 border border-emerald-200 dark:border-emerald-700 rounded-xl p-2 space-y-1.5">
+                                <span class="text-[10px] font-extrabold text-emerald-900 dark:text-emerald-300 block">أنواع بيض المائدة</span>
+                                <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
+                                    <label class="flex items-center gap-1 bg-emerald-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-eggs-sub" value="بيض مائدة أحمر" class="accent-emerald-600"><span>بيض مائدة أحمر</span></label>
+                                    <label class="flex items-center gap-1 bg-emerald-50/70 dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-eggs-sub" value="بيض مائدة أبيض" class="accent-emerald-600"><span>بيض مائدة أبيض</span></label>
+                                </div>
+                            </div>
+                            <label class="flex items-center gap-2 text-xs font-extrabold text-[#1b3b17] dark:text-emerald-300 cursor-pointer pt-1 border-t border-emerald-200 dark:border-emerald-800">
+                                <input type="checkbox" id="reg-company-is-distributor" class="accent-[#2d5a27] w-4 h-4"><span>متاح كموزع أيضاً</span>
+                            </label>
+                        </div>
+
+                        <!-- شركة توزيع الكتاكيت -->
+                        <div id="chick-dist-company-extra-box" class="hidden bg-violet-50/70 dark:bg-violet-900/20 border border-violet-200 dark:border-violet-800 rounded-xl p-3 space-y-2">
+                            <label class="text-[11px] font-extrabold text-violet-900 dark:text-violet-300 block">تفاصيل شركة توزيع الكتاكيت</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label class="text-[10px] font-bold block mb-1">نظام العمل</label><select id="reg-chick-dist-payment" class="w-full bg-white dark:bg-slate-900 border border-violet-200 dark:border-violet-700 rounded-xl px-2 py-1.5 text-xs font-bold outline-none"><option value="">اختر...</option><option value="كاش">كاش</option><option value="آجل">آجل</option><option value="كاش وآجل">كاش وآجل</option></select></div>
+                                <div><label class="text-[10px] font-bold block mb-1">عدد الكميات</label><input id="reg-chick-dist-qty" type="text" class="w-full bg-white dark:bg-slate-900 border border-violet-200 dark:border-violet-700 rounded-xl px-2.5 py-1.5 text-xs font-bold outline-none"></div>
+                                <div><label class="text-[10px] font-bold block mb-1">عربيات دبابة</label><select id="reg-chick-dist-dababa" class="w-full bg-white dark:bg-slate-900 border border-violet-200 dark:border-violet-700 rounded-xl px-2 py-1.5 text-xs font-bold outline-none"></select></div>
+                                <div><label class="text-[10px] font-bold block mb-1">عربيات جامبو</label><select id="reg-chick-dist-jumbo" class="w-full bg-white dark:bg-slate-900 border border-violet-200 dark:border-violet-700 rounded-xl px-2 py-1.5 text-xs font-bold outline-none"></select></div>
+                            </div>
+                        </div>
+
+                        <!-- مربي تسمين المحطات والعنابر الكبيرة -->
+                        <div id="large-stations-extra-box" class="hidden bg-lime-50/70 dark:bg-lime-900/20 border border-lime-200 dark:border-lime-800 rounded-xl p-3 space-y-2">
+                            <label class="text-[11px] font-extrabold text-lime-900 dark:text-lime-300 block">تفاصيل المحطات والعنابر الكبيرة</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label class="text-[10px] font-bold block mb-1">عدد المحطات</label><input id="reg-stations-count" type="number" min="1" class="w-full bg-white dark:bg-slate-900 border border-lime-200 dark:border-lime-700 rounded-xl px-2 py-1.5 text-xs font-bold outline-none"></div>
+                                <div><label class="text-[10px] font-bold block mb-1">الكمية (طائر)</label><input id="reg-stations-qty" type="number" min="1" class="w-full bg-white dark:bg-slate-900 border border-lime-200 dark:border-lime-700 rounded-xl px-2 py-1.5 text-xs font-bold outline-none"></div>
+                                <div><label class="text-[10px] font-bold block mb-1">السلالة المستحبة</label><select id="reg-stations-strain" class="w-full bg-white dark:bg-slate-900 border border-lime-200 dark:border-lime-700 rounded-xl px-2 py-1.5 text-xs font-bold outline-none"><option value="">اختر...</option><option value="كب">كب</option><option value="روس">روس</option><option value="إيفيان">إيفيان</option><option value="أربو">أربو</option><option value="هابرد">هابرد</option><option value="آي أر">آي أر</option></select></div>
+                                <div><label class="text-[10px] font-bold block mb-1">نظام العمل</label><select id="reg-stations-payment" class="w-full bg-white dark:bg-slate-900 border border-lime-200 dark:border-lime-700 rounded-xl px-2 py-1.5 text-xs font-bold outline-none"><option value="">اختر...</option><option value="كاش">كاش</option><option value="آجل">آجل</option><option value="كاش وآجل">كاش وآجل</option></select></div>
+                            </div>
+                        </div>
+
+                        <!-- مربي دواجن تسمين -->
+                        <div id="broiler-extra-box" class="hidden bg-amber-50/70 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-3 space-y-2">
+                            <label class="text-[11px] font-extrabold text-amber-900 dark:text-amber-300 block">تفاصيل مربي دواجن تسمين</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label class="text-[10px] font-bold block mb-1">عدد العنابر</label><input id="reg-barns-count" type="number" min="1" class="w-full bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-700 rounded-xl px-2 py-1.5 text-xs font-bold outline-none"></div>
+                                <div><label class="text-[10px] font-bold block mb-1">الكمية (طائر)</label><input id="reg-broiler-qty" type="number" min="1" class="w-full bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-700 rounded-xl px-2 py-1.5 text-xs font-bold outline-none"></div>
+                            </div>
+                            <div class="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-preferred-strain" value="كب" class="accent-amber-600"><span>كب</span></label>
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-preferred-strain" value="روس" class="accent-amber-600"><span>روس</span></label>
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-preferred-strain" value="أربو" class="accent-amber-600"><span>أربو</span></label>
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-preferred-strain" value="إيفيان" class="accent-amber-600"><span>إيفيان</span></label>
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-preferred-strain" value="هابرد" class="accent-amber-600"><span>هابرد</span></label>
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1 rounded border cursor-pointer"><input type="checkbox" name="reg-preferred-strain" value="آي أر" class="accent-amber-600"><span>آي أر</span></label>
+                            </div>
+                        </div>
+
+                        <!-- مربي دواجن أعمار -->
+                        <div id="ages-breeder-extra-box" class="hidden bg-sky-50/70 dark:bg-sky-900/20 border border-sky-200 dark:border-sky-800 rounded-xl p-3 space-y-2">
+                            <label class="text-[11px] font-extrabold text-sky-900 dark:text-sky-300 block">تفاصيل مربي دواجن أعمار</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label class="text-[10px] font-bold block mb-1">عدد العنابر</label><input id="reg-ages-barns-count" type="number" min="1" class="w-full bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-700 rounded-xl px-2 py-1.5 text-xs font-bold outline-none"></div>
+                                <div><label class="text-[10px] font-bold block mb-1">الكمية (طائر)</label><input id="reg-ages-qty" type="number" min="1" class="w-full bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-700 rounded-xl px-2 py-1.5 text-xs font-bold outline-none"></div>
+                            </div>
+                        </div>
+
+                        <!-- شركة أدوية -->
+                        <div id="medicine-company-extra-box" class="hidden bg-cyan-50/70 dark:bg-cyan-900/20 border border-cyan-200 dark:border-cyan-800 rounded-xl p-3 space-y-1.5">
+                            <label class="text-[11px] font-extrabold text-cyan-900 dark:text-cyan-300 block">مجال شركة الأدوية</label>
+                            <div class="grid grid-cols-3 gap-1.5 text-xs font-bold">
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1.5 rounded border cursor-pointer"><input type="checkbox" name="reg-medicine-types" value="أدوية" class="accent-cyan-600"><span>أدوية</span></label>
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1.5 rounded border cursor-pointer"><input type="checkbox" name="reg-medicine-types" value="تحصينات" class="accent-cyan-600"><span>تحصينات</span></label>
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1.5 rounded border cursor-pointer"><input type="checkbox" name="reg-medicine-types" value="مطهرات" class="accent-cyan-600"><span>مطهرات</span></label>
+                            </div>
+                        </div>
+
+                        <!-- شركة أعلاف -->
+                        <div id="feed-company-extra-box" class="hidden bg-emerald-50/70 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-xl p-3 space-y-1.5">
+                            <label class="text-[11px] font-extrabold text-emerald-900 dark:text-emerald-300 block">مجال شركة الأعلاف</label>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-xs font-bold">
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1.5 rounded border cursor-pointer"><input type="checkbox" name="reg-feed-types" value="علف دواجن" class="accent-[#2d5a27]"><span>علف دواجن</span></label>
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1.5 rounded border cursor-pointer"><input type="checkbox" name="reg-feed-types" value="علف تجاري" class="accent-[#2d5a27]"><span>علف تجاري</span></label>
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1.5 rounded border cursor-pointer"><input type="checkbox" name="reg-feed-types" value="علف مواشي" class="accent-[#2d5a27]"><span>علف مواشي</span></label>
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1.5 rounded border cursor-pointer"><input type="checkbox" name="reg-feed-types" value="علف أسماك" class="accent-[#2d5a27]"><span>علف أسماك</span></label>
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1.5 rounded border cursor-pointer"><input type="checkbox" name="reg-feed-types" value="خامات أعلاف" class="accent-[#2d5a27]"><span>خامات أعلاف</span></label>
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1.5 rounded border cursor-pointer"><input type="checkbox" name="reg-feed-types" value="إضافات أعلاف" class="accent-[#2d5a27]"><span>إضافات أعلاف</span></label>
+                            </div>
+                        </div>
+
+                        <!-- مربي بياض -->
+                        <div id="layer-extra-box" class="hidden bg-yellow-50/70 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-xl p-3 space-y-1.5">
+                            <label class="text-[11px] font-extrabold text-yellow-900 dark:text-yellow-300 block">سلالات مربي البياض</label>
+                            <div class="grid grid-cols-3 gap-1.5 text-xs font-bold">
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1.5 rounded border cursor-pointer"><input type="checkbox" name="reg-layer-strains" value="هاي لاين" class="accent-yellow-600"><span>هاي لاين</span></label>
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1.5 rounded border cursor-pointer"><input type="checkbox" name="reg-layer-strains" value="لوهمان" class="accent-yellow-600"><span>لوهمان</span></label>
+                                <label class="flex items-center gap-1 bg-white dark:bg-slate-800 px-2 py-1.5 rounded border cursor-pointer"><input type="checkbox" name="reg-layer-strains" value="أيزا" class="accent-yellow-600"><span>أيزا</span></label>
+                            </div>
+                        </div>
+
+                        <!-- مكتب بيطري -->
+                        <div id="vet-office-extra-box" class="hidden bg-teal-50/70 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800 rounded-xl p-3 space-y-1.5">
+                            <label class="text-[11px] font-extrabold text-teal-900 dark:text-teal-300 block">مجال المكتب البيطري</label>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs font-bold">
+                                <label class="flex items-center gap-2 bg-white dark:bg-slate-900 border rounded-xl px-3 py-2 cursor-pointer"><input type="radio" name="reg-vet-activity" value="مجال الأدوية فقط" class="accent-teal-600"><span>مجال الأدوية فقط</span></label>
+                                <label class="flex items-center gap-2 bg-white dark:bg-slate-900 border rounded-xl px-3 py-2 cursor-pointer"><input type="radio" name="reg-vet-activity" value="مجال الأدوية وتسويق الكتاكيت" class="accent-teal-600"><span>الأدوية وتسويق الكتاكيت</span></label>
+                            </div>
+                        </div>
+
+                        <!-- مكتب / موزع -->
+                        <div id="office-extra-box" class="hidden bg-indigo-50/70 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-xl p-3 space-y-2">
+                            <label class="text-[11px] font-extrabold text-indigo-900 dark:text-indigo-300 block">تفاصيل المكتب / التوزيع</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label class="text-[10px] font-bold block mb-1">نظام التعامل</label><select id="reg-office-payment" class="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 rounded-xl px-2 py-1.5 text-xs font-bold outline-none"><option value="">اختر...</option><option value="كاش">كاش</option><option value="آجل">آجل</option><option value="كاش وآجل">كاش وآجل</option></select></div>
+                                <div><label class="text-[10px] font-bold block mb-1">الكمية اليومية</label><input id="reg-office-qty" type="text" placeholder="مثال: 5000 كتكوت" class="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 rounded-xl px-2.5 py-1.5 text-xs font-bold outline-none"></div>
+                            </div>
+                        </div>
+
+                        <!-- تاجر لحم -->
+                        <div id="meat-trader-extra-box" class="hidden bg-rose-50/70 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 rounded-xl p-3 space-y-2">
+                            <label class="text-[11px] font-extrabold text-rose-900 dark:text-rose-300 block">تفاصيل تاجر لحم</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label class="text-[10px] font-bold block mb-1">سيارات دبابة</label><select id="reg-trader-dababa" class="w-full bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-700 rounded-xl px-2 py-1.5 text-xs font-bold outline-none"></select></div>
+                                <div><label class="text-[10px] font-bold block mb-1">سيارات جامبو</label><select id="reg-trader-jumbo" class="w-full bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-700 rounded-xl px-2 py-1.5 text-xs font-bold outline-none"></select></div>
+                                <div><label class="text-[10px] font-bold block mb-1">نظام التعامل</label><select id="reg-trader-payment" class="w-full bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-700 rounded-xl px-2 py-1.5 text-xs font-bold outline-none"><option value="">اختر...</option><option value="كاش">كاش</option><option value="آجل">آجل</option><option value="كاش وآجل">كاش وآجل</option></select></div>
+                                <div><label class="text-[10px] font-bold block mb-1">الكمية اليومية</label><input id="reg-trader-daily-qty" type="text" placeholder="مثال: 5000 طائر" class="w-full bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-700 rounded-xl px-2.5 py-1.5 text-xs font-bold outline-none"></div>
+                            </div>
+                        </div>
+
+                        <!-- مجزر لحم -->
+                        <div id="slaughter-extra-box" class="hidden bg-orange-50/70 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-xl p-3 space-y-2">
+                            <label class="text-[11px] font-extrabold text-orange-900 dark:text-orange-300 block">تفاصيل مجزر لحم</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label class="text-[10px] font-bold block mb-1">نظام التعامل</label><select id="reg-slaughter-payment" class="w-full bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-700 rounded-xl px-2 py-1.5 text-xs font-bold outline-none"><option value="">اختر...</option><option value="كاش">كاش</option><option value="آجل">آجل</option><option value="كاش وآجل">كاش وآجل</option></select></div>
+                                <div><label class="text-[10px] font-bold block mb-1">الطاقة الاستيعابية</label><input id="reg-slaughter-capacity" type="text" placeholder="مثال: 10000 طائر / يوم" class="w-full bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-700 rounded-xl px-2.5 py-1.5 text-xs font-bold outline-none"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Upgraded Cascading Searchable Location Picker (Governorate -> Center -> Village) -->
+                    <div class="bg-slate-50/80 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700 rounded-2xl p-3 space-y-3">
+                        <div class="text-[11px] font-black text-[#1b3b17] dark:text-emerald-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-location-dot text-rose-600"></i> الموقع الجغرافي (المحافظات والمراكز والقرى — بيانات مصر الكاملة)
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                            <!-- Governorate -->
+                            <div>
+                                <label class="text-[11px] font-extrabold block mb-1">المحافظة <span class="text-rose-500">*</span></label>
+                                <div class="relative flex items-center gap-1">
+                                    <input type="hidden" id="reg-gov">
+                                    <button type="button" onclick="toggleLocMenu('gov')" class="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-right flex items-center justify-between gap-2">
+                                        <span id="loc-gov-label" class="text-slate-400 truncate">اختر المحافظة...</span>
+                                        <i class="fa-solid fa-chevron-down text-[10px] text-slate-500 shrink-0"></i>
+                                    </button>
+                                    <button type="button" id="clear-gov-btn" onclick="clearGov()" class="hidden shrink-0 w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-900/30 border border-rose-200 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                                    <div id="loc-gov-menu" class="hidden absolute top-full z-40 left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden">
+                                        <div class="p-1.5 border-b border-slate-100 dark:border-slate-800">
+                                            <input id="loc-gov-search" type="text" oninput="renderGovList()" placeholder="🔍 ابحث عن المحافظة..." class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold outline-none">
+                                        </div>
+                                        <div id="loc-gov-items" class="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Center -->
+                            <div>
+                                <label class="text-[11px] font-extrabold block mb-1">المركز / المدينة <span class="text-rose-500">*</span></label>
+                                <div class="relative flex items-center gap-1">
+                                    <input type="hidden" id="reg-center">
+                                    <button type="button" onclick="toggleLocMenu('center')" class="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-right flex items-center justify-between gap-2">
+                                        <span id="loc-center-label" class="text-slate-400 truncate">اختر المحافظة أولاً...</span>
+                                        <i class="fa-solid fa-chevron-down text-[10px] text-slate-500 shrink-0"></i>
+                                    </button>
+                                    <button type="button" id="clear-center-btn" onclick="clearCenter()" class="hidden shrink-0 w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-900/30 border border-rose-200 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                                    <div id="loc-center-menu" class="hidden absolute top-full z-40 left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden">
+                                        <div class="p-1.5 border-b border-slate-100 dark:border-slate-800">
+                                            <input id="loc-center-search" type="text" oninput="renderCenterList()" placeholder="🔍 ابحث عن المركز / المدينة..." class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold outline-none">
+                                        </div>
+                                        <div id="loc-center-items" class="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Village (Select from full list OR free type) -->
+                            <div>
+                                <label class="text-[11px] font-extrabold block mb-1">القرية / المنطقة / الشارع <span class="text-[10px] text-slate-400">(اختياري)</span></label>
+                                <div class="relative flex items-center gap-1">
+                                    <input id="reg-village" type="text" onfocus="openVillageMenu()" oninput="renderVillageList()" placeholder="اختر أو اكتب القرية..." class="flex-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-[#2d5a27]">
+                                    <button type="button" id="clear-village-btn" onclick="clearVillage()" class="hidden shrink-0 w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-900/30 border border-rose-200 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                                    <div id="loc-village-menu" class="hidden absolute top-full z-40 left-0 right-0 mt-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden">
+                                        <div id="loc-village-items" class="max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 block mb-1">العنوان بالكامل <span class="text-rose-500">*</span></label>
+                        <input id="reg-address" type="text" required placeholder="اكتب العنوان بالكامل (علامة مميزة / رقم العقار / الشارع)..." class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-[#2d5a27]">
+                    </div>
+
+                    <div>
+                        <label class="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 block mb-1">ملاحظات</label>
+                        <textarea id="reg-notes" rows="2" placeholder="اكتب أي ملاحظات إضافية..." class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:ring-2 focus:ring-[#2d5a27] resize-none"></textarea>
+                    </div>
+
+                    <div id="reg-error-box" class="hidden bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-700 text-rose-800 dark:text-rose-300 text-xs font-extrabold rounded-xl p-2.5 text-center"></div>
+                    <div id="reg-success-box" class="hidden bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 text-xs font-extrabold rounded-xl p-2.5 text-center"></div>
+
+                    <button id="submit-reg-btn" type="submit" class="w-full bg-gradient-to-l from-[#1b3b17] to-[#2d5a27] hover:opacity-95 text-white font-black text-xs md:text-sm py-3 rounded-xl shadow-md transition">
+                        <i class="fa-solid fa-paper-plane ml-1"></i> تسجيل وحفظ البيانات
+                    </button>
+                </form>
+
+                <!-- Helpful Footer Actions -->
+                <div class="flex flex-wrap items-center justify-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-700">
+                    <button type="button" onclick="openNotifHistory()" class="text-[11px] font-extrabold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-3 py-1.5 rounded-full">
+                        <i class="fa-solid fa-bell ml-1"></i> إشعارات الأسعار
+                    </button>
+                    <button type="button" onclick="enableBrowserNotifications()" class="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 px-3 py-1.5 rounded-full">
+                        <i class="fa-solid fa-volume-high ml-1"></i> تفعيل التنبيهات
+                    </button>
+                    <a href="/admin" class="text-[11px] font-extrabold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-full">
+                        <i class="fa-solid fa-desktop ml-1"></i> لوحة الديسك توب
+                    </a>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Notifications History Modal -->
+    <div id="notif-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-3">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[82vh] flex flex-col">
+            <div class="px-4 py-3 flex items-center justify-between border-b border-slate-100 dark:border-slate-800">
+                <h3 class="text-sm font-black text-[#1b3b17] dark:text-emerald-400">
+                    <i class="fa-solid fa-bell ml-1"></i> سجل إعلانات وتعديلات الأسعار
+                </h3>
+                <button type="button" onclick="closeNotifHistory()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="notif-history-list" class="p-4 space-y-2 overflow-y-auto flex-1 text-xs"></div>
+        </div>
+    </div>
+
+    <!-- Simple Toast -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-[#0f172a] text-white px-4 py-2 rounded-2xl shadow-xl text-xs font-bold border border-amber-400/60">
+        <span id="toast-msg"></span>
+    </div>
+
+    <script src="/web/app.js"></script>
+</body>
+</html>
